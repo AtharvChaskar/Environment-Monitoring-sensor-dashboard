@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Atmospheric Intelligence Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tsparticles@2.9.3/tsparticles.bundle.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #10051c;
+            color: #e5e7eb;
+        }
+        .glass-card {
+            background: rgba(28, 15, 46, 0.5);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 1rem;
+            transition: all 0.3s ease;
+        }
+        .glass-card:hover {
+            background: rgba(28, 15, 46, 0.7);
+            transform: translateY(-5px) scale(1.04);
+            box-shadow: 0 0 40px rgba(255, 255, 255, 0.9);
+        }
+        .animated { opacity: 0; }
+        .fade-in { animation: fadeInAnimation 0.5s ease-in-out forwards; }
+        @keyframes fadeInAnimation {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-out { animation: fadeOutAnimation 0.3s ease-in-out forwards; }
+        @keyframes fadeOutAnimation {
+            from { opacity: 1; transform: translateY(0); }
+            to { opacity: 0; transform: translateY(20px); }
+        }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1f2937; }
+        ::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #6b7280; }
+        #view-alerts-button.has-alerts {
+            animation: pulse-red-button 2s infinite;
+            border-color: rgba(239, 68, 68, 0.7);
+        }
+        @keyframes pulse-red-button {
+            50% { box-shadow: 0 0 25px rgba(239, 68, 68, 0.7); }
+        }
+        #close-modal-button, #close-history-modal-button {
+            font-size: 2.5rem;
+            line-height: 1;
+        }
+    </style>
+</head>
+<body class="text-gray-200">
+
+    <div id="tsparticles" class="absolute inset-0 -z-10"></div>
+
+    <div id="dashboard-content" class="flex flex-col lg:flex-row min-h-screen">
+        <aside class="w-full lg:w-72 bg-gray-900/30 lg:border-r border-purple-800/50 p-6 flex flex-col flex-shrink-0">
+            <div class="flex items-center space-x-3 mb-8">
+                <svg class="w-10 h-10 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                <h1 class="text-xl font-bold text-white">Atmospheric Intelligence</h1>
+            </div>
+            <div id="status-card" class="glass-card p-4 text-center rounded-lg">
+                <h2 class="text-xl font-bold" id="status-text">SYSTEM STATUS</h2>
+                <p class="text-2xl font-semibold mt-1" id="status-description">ALL CLEAR</p>
+            </div>
+            <div class="mt-6 text-sm text-gray-400">
+                <p>Last Update:</p>
+                <p class="font-semibold text-gray-200" id="last-updated">Waiting for data...</p>
+            </div>
+            <div class="mt-6">
+                <button id="view-alerts-button" class="w-full glass-card p-3 text-center rounded-lg font-semibold transition-all duration-300 border border-transparent">
+                    View Alert History
+                </button>
+            </div>
+            <div class="mt-auto pt-8 text-xs text-gray-500">
+                <h3 class="font-bold text-gray-400 mb-2">HOW IT WORKS</h3>
+                <p>This dashboard displays live data from an Arduino Uno connected via a Python bridge to a Firebase database.</p>
+            </div>
+        </aside>
+
+        <main class="flex-1 p-6">
+            <header class="mb-6">
+                <h2 class="text-3xl font-bold text-white">Live Environment Readings</h2>
+                <p class="text-gray-400">Pune, Maharashtra, India | <span id="current-time"></span></p>
+            </header>
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                <div id="temp-card" class="glass-card p-4 animated cursor-pointer" style="animation-delay: 100ms;">
+                    <h3 class="font-semibold text-gray-300">Temperature</h3>
+                    <div class="relative h-48 w-full"><canvas id="tempGauge"></canvas></div>
+                </div>
+                <div id="humidity-card" class="glass-card p-4 animated cursor-pointer" style="animation-delay: 200ms;">
+                    <h3 class="font-semibold text-gray-300">Humidity</h3>
+                    <div class="relative h-48 w-full"><canvas id="humidityGauge"></canvas></div>
+                </div>
+                <div id="sound-card" class="glass-card p-4 animated cursor-pointer" style="animation-delay: 300ms;">
+                    <h3 class="font-semibold text-gray-300">Sound Level</h3>
+                    <div class="relative h-48 w-full"><canvas id="soundGauge"></canvas></div>
+                </div>
+                <div id="flame-card" class="glass-card p-4 animated cursor-pointer" style="animation-delay: 400ms;">
+                    <h3 class="font-semibold text-gray-300">Flame Sensor</h3>
+                    <div class="relative h-48 w-full"><canvas id="flameGauge"></canvas></div>
+                </div>
+                <div id="mq2-card" class="glass-card p-4 animated cursor-pointer" style="animation-delay: 500ms;">
+                    <h3 class="font-semibold text-gray-300">MQ-2 Gas</h3>
+                    <div class="relative h-48 w-full"><canvas id="mq2Gauge"></canvas></div>
+                </div>
+                <div id="mq7-card" class="glass-card p-4 animated cursor-pointer" style="animation-delay: 600ms;">
+                    <h3 class="font-semibold text-gray-300">MQ-7 Gas</h3>
+                    <div class="relative h-48 w-full"><canvas id="mq7Gauge"></canvas></div>
+                </div>
+                <div class="glass-card p-4 md:col-span-2 xl:col-span-3 animated" style="animation-delay: 700ms;">
+                    <h3 class="font-semibold text-gray-300 mb-2">Temperature & Humidity History</h3>
+                    <div class="relative h-64 w-full"><canvas id="main-history-chart"></canvas></div>
+                </div>
+                <div class="glass-card p-4 md:col-span-2 xl:col-span-3 flex flex-col animated" style="animation-delay: 800ms;">
+                    <div class="flex justify-between items-center mb-2">
+                        <h3 class="font-semibold text-gray-300">AI Analyst</h3>
+                        <svg class="w-6 h-6 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.707.707M12 21v-1"></path></svg>
+                    </div>
+                    <button id="generate-report-button" class="w-full bg-cyan-600 hover:bg-cyan-700 disabled:bg-gray-500 disabled:cursor-not-allowed text-white font-bold py-2 px-4 rounded-lg transition duration-300 mb-3">
+                        Generate Report
+                    </button>
+                    <div id="ai-report-content" class="text-sm text-gray-300 flex-1 overflow-y-auto p-3 bg-gray-900/50 rounded-lg min-h-[10rem]">
+                        Click to generate an AI-powered analysis.
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="alert-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div class="glass-card w-full max-w-2xl h-[35rem] p-6 flex flex-col">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-2xl font-bold text-white">Alert History</h2>
+                <div class="flex items-center space-x-4">
+                    <button id="clear-alerts-button" class="text-sm bg-red-600 hover:bg-red-700 disabled:bg-red-900 disabled:cursor-not-allowed text-white font-semibold py-1 px-3 rounded-lg transition-colors">Clear</button>
+                    <button id="close-modal-button" class="text-gray-400 hover:text-white">&times;</button>
+                </div>
+            </div>
+            <div id="alert-history-content" class="text-sm text-gray-300 flex-1 overflow-y-auto space-y-3 p-1"></div>
+        </div>
+    </div>
+
+    <div id="history-modal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div class="glass-card w-full max-w-3xl h-[35rem] p-6 flex flex-col">
+            <div class="flex justify-between items-center mb-4">
+                <h2 id="history-modal-title" class="text-2xl font-bold text-white">Sensor History</h2>
+                <button id="close-history-modal-button" class="text-gray-400 hover:text-white">&times;</button>
+            </div>
+            <div class="flex-1 relative">
+                 <canvas id="history-modal-chart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.17.1/firebase-app.js";
+        import { getFirestore, doc, onSnapshot, collection, query, orderBy, limit, getDocs, deleteDoc } from "https://www.gstatic.com/firebasejs/9.17.1/firebase-firestore.js";
+
+       const firebaseConfig = {
+  apiKey: "AIzaSyC4hW7r-twKia5wa6Cor_CkpyvpjTST7EQ",
+  authDomain: "smart-multisensor-safetysystem.firebaseapp.com",
+  projectId: "smart-multisensor-safetysystem",
+  storageBucket: "smart-multisensor-safetysystem.firebasestorage.app",
+  messagingSenderId: "40966739685",
+  appId: "1:40966739685:web:b0116c9c7287327d6f660c",
+  measurementId: "G-0CTRJEZMVY"
+
+};
+
+        function initializeAppAndRun() {
+            const app = initializeApp(firebaseConfig);
+            const db = getFirestore(app);
+
+            // --- UI Element References ---
+            const statusTextEl = document.getElementById('status-text');
+            const statusDescriptionEl = document.getElementById('status-description');
+            const lastUpdatedEl = document.getElementById('last-updated');
+            const viewAlertsButton = document.getElementById('view-alerts-button');
+            const alertModal = document.getElementById('alert-modal');
+            const closeModalButton = document.getElementById('close-modal-button');
+            const alertHistoryContent = document.getElementById('alert-history-content');
+            const clearAlertsButton = document.getElementById('clear-alerts-button');
+            const historyModal = document.getElementById('history-modal');
+            const closeHistoryModalButton = document.getElementById('close-history-modal-button');
+            const historyModalTitle = document.getElementById('history-modal-title');
+            const tempCard = document.getElementById('temp-card');
+            const humidityCard = document.getElementById('humidity-card');
+            const soundCard = document.getElementById('sound-card');
+            const flameCard = document.getElementById('flame-card');
+            const mq2Card = document.getElementById('mq2-card');
+            const mq7Card = document.getElementById('mq7-card');
+            
+            // --- FIX: Added missing variable definitions ---
+            const generateReportButton = document.getElementById('generate-report-button');
+            const aiReportContent = document.getElementById('ai-report-content');
+            const currentTimeEl = document.getElementById('current-time');
+            
+            let currentSensorData = null;
+            const TEMP_THRESHOLD = 45, HUMIDITY_THRESHOLD = 85, MQ2_THRESHOLD = 700, MQ7_THRESHOLD = 650, SOUND_THRESHOLD = 600, FLAME_THRESHOLD = 300;
+
+            Chart.defaults.color = 'rgba(209, 213, 219, 0.8)';
+            Chart.defaults.borderColor = 'rgba(107, 114, 128, 0.3)';
+            const createGauge = (ctx, label, color) => new Chart(ctx, { type: 'doughnut', data: { datasets: [{ data: [0, 100], backgroundColor: [color, 'rgba(255, 255, 255, 0.1)'], borderColor: 'transparent', borderRadius: 5 }] }, options: { responsive: true, maintainAspectRatio: false, circumference: 360, rotation: -90, cutout: '80%', plugins: { legend: { display: false }, tooltip: { enabled: false } }, animation: { duration: 800, easing: 'easeOutQuart' } }, plugins: [{ id: 'gaugeText', afterDraw: (chart) => { const { ctx, data, chartArea: { top, width, height } } = chart; ctx.save(); const value = data.datasets[0].data[0]; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${width / 5}px Poppins`; ctx.fillStyle = '#FFFFFF'; ctx.fillText(`${value}${label}`, width / 2, height / 2 + top); ctx.restore(); } }] });
+            const tempGauge = createGauge(document.getElementById('tempGauge').getContext('2d'), '°C', '#22D3EE');
+            const humidityGauge = createGauge(document.getElementById('humidityGauge').getContext('2d'), '%', '#34D399');
+            const soundGauge = createGauge(document.getElementById('soundGauge').getContext('2d'), '', '#A855F7');
+            const flameGauge = createGauge(document.getElementById('flameGauge').getContext('2d'), '', '#EF4444');
+            const mq2Gauge = createGauge(document.getElementById('mq2Gauge').getContext('2d'), '', '#F97316');
+            const mq7Gauge = createGauge(document.getElementById('mq7Gauge').getContext('2d'), '', '#6D28D9');
+            
+            const mainHistoryChart = new Chart(document.getElementById('main-history-chart').getContext('2d'), { type: 'line', data: { labels: [], datasets: [ { label: 'Temperature (°C)', data: [], borderColor: '#22D3EE', backgroundColor: 'rgba(34, 211, 238, 0.2)', fill: true, tension: 0.4 }, { label: 'Humidity (%)', data: [], borderColor: '#34D399', backgroundColor: 'rgba(52, 211, 153, 0.2)', fill: true, tension: 0.4 } ] }, options: { responsive: true, maintainAspectRatio: false, scales: { x: { type: 'time', time: { unit: 'second', displayFormats: { second: 'HH:mm:ss' } }, grid: { display: false } }, y: { beginAtZero: false } }, plugins: { legend: { position: 'top', align: 'end' } } } });
+            const historyModalChart = new Chart(document.getElementById('history-modal-chart').getContext('2d'), { type: 'line', data: { labels: [], datasets: [{ label: 'History', data: [], borderColor: '#22D3EE', backgroundColor: 'rgba(34, 211, 238, 0.2)', fill: true, tension: 0.4 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { x: { type: 'time', time: { unit: 'minute' } }, y: { beginAtZero: false } } } });
+
+            function startSensorListener() {
+                const docRef = doc(db, "sensor_data", "latest");
+                onSnapshot(docRef, (doc) => {
+                    if (!doc.exists()) { console.log("Waiting for sensor data..."); return; }
+                    const data = doc.data();
+                    currentSensorData = data;
+                    updateLiveUI(data);
+                });
+            }
+
+            function startAlertHistoryListener() {
+                const q = query(collection(db, "alert_history"), orderBy("timestamp", "desc"), limit(20));
+                onSnapshot(q, (querySnapshot) => {
+                    alertHistoryContent.innerHTML = ''; 
+                    if (querySnapshot.empty) {
+                        alertHistoryContent.innerHTML = '<p class="text-gray-500 text-center pt-8">No recent alerts.</p>';
+                        viewAlertsButton.classList.remove('has-alerts');
+                    } else {
+                        viewAlertsButton.classList.add('has-alerts');
+                        querySnapshot.forEach((doc) => {
+                            const alertData = doc.data();
+                            const date = alertData.timestamp.toDate();
+                            const alertElement = document.createElement('div');
+                            alertElement.className = 'bg-red-800/20 border border-red-700/50 p-2 rounded-lg';
+                            alertElement.innerHTML = `<p class="font-bold text-red-400">${alertData.type}</p><p class="text-xs text-gray-400">${alertData.details}</p><p class="text-xs text-gray-500 text-right">${date.toLocaleString()}</p>`;
+                            alertHistoryContent.appendChild(alertElement);
+                        });
+                    }
+                });
+            }
+
+            function updateLiveUI(data) {
+                updateGauge(tempGauge, data.temperature, 100);
+                updateGauge(humidityGauge, data.humidity, 100);
+                updateGauge(soundGauge, data.sound, 1023);
+                updateGauge(flameGauge, data.flame, 1023);
+                updateGauge(mq2Gauge, data.mq2_gas, 1023);
+                updateGauge(mq7Gauge, data.mq7_gas, 1023);
+                updateMainHistoryChart(mainHistoryChart, data.temperature, data.humidity);
+                updateStatus(data);
+            }
+            
+            function updateGauge(chart, value, max) { chart.data.datasets[0].data[0] = value || 0; chart.data.datasets[0].data[1] = Math.max(0, max - (value || 0)); chart.update(); }
+            function updateMainHistoryChart(chart, temp, humidity) { const now = Date.now(); chart.data.labels.push(now); chart.data.datasets[0].data.push(temp); chart.data.datasets[1].data.push(humidity); const maxDataPoints = 30; if (chart.data.labels.length > maxDataPoints) { chart.data.labels.shift(); chart.data.datasets.forEach(dataset => dataset.data.shift()); } chart.update('quiet'); }
+            
+            function updateStatus(data) {
+                const now = Date.now();
+                const lastReadingTime = data.timestamp ? data.timestamp.toMillis() : null;
+                const timeDiff = lastReadingTime ? (now - lastReadingTime) / 1000 : Infinity;
+
+                if (timeDiff > 15) { 
+                    statusTextEl.textContent = "OFFLINE";
+                    statusDescriptionEl.textContent = "NO SIGNAL";
+                    statusDescriptionEl.classList.add('text-red-400');
+                    lastUpdatedEl.textContent = `Last seen: ${new Date(lastReadingTime).toLocaleTimeString()}`;
+                    return; 
+                } else {
+                     lastUpdatedEl.textContent = new Date(lastReadingTime).toLocaleString();
+                }
+
+                let warningMessage = "ALL CLEAR"; let isAlert = false;
+                if (data.flame < FLAME_THRESHOLD) { warningMessage = "FLAME DETECTED"; isAlert = true; } 
+                else if (data.mq2_gas > MQ2_THRESHOLD || data.mq7_gas > MQ7_THRESHOLD) { warningMessage = "DANGEROUS GAS"; isAlert = true; } 
+                else if (data.temperature > TEMP_THRESHOLD) { warningMessage = "HIGH TEMPERATURE"; isAlert = true; } 
+                else if (data.sound > SOUND_THRESHOLD) { warningMessage = "LOUD NOISE DETECTED"; isAlert = true; } 
+                else if (data.humidity > HUMIDITY_THRESHOLD) { warningMessage = "HIGH HUMIDITY"; isAlert = true; }
+
+                if (isAlert) { statusTextEl.textContent = "WARNING"; statusDescriptionEl.textContent = warningMessage; statusDescriptionEl.classList.add('text-red-400'); } 
+                else { statusTextEl.textContent = "SYSTEM STATUS"; statusDescriptionEl.textContent = "ALL CLEAR"; statusDescriptionEl.classList.remove('text-red-400'); }
+            }
+            
+            const openModal = (modal) => { modal.classList.remove('hidden'); modal.firstElementChild.classList.remove('fade-out'); modal.firstElementChild.classList.add('fade-in'); };
+            const closeModal = (modal) => { const modalContent = modal.firstElementChild; modalContent.classList.remove('fade-in'); modalContent.classList.add('fade-out'); setTimeout(() => modal.classList.add('hidden'), 300); };
+
+            viewAlertsButton.addEventListener('click', () => openModal(alertModal));
+            closeModalButton.addEventListener('click', () => closeModal(alertModal));
+            alertModal.addEventListener('click', (e) => { if (e.target === alertModal) closeModal(alertModal); });
+
+            closeHistoryModalButton.addEventListener('click', () => closeModal(historyModal));
+            historyModal.addEventListener('click', (e) => { if (e.target === historyModal) closeModal(historyModal); });
+
+            tempCard.addEventListener('click', () => showHistoryModal('temperature'));
+            humidityCard.addEventListener('click', () => showHistoryModal('humidity'));
+            soundCard.addEventListener('click', () => showHistoryModal('sound'));
+            flameCard.addEventListener('click', () => showHistoryModal('flame'));
+            mq2Card.addEventListener('click', () => showHistoryModal('mq2_gas'));
+            mq7Card.addEventListener('click', () => showHistoryModal('mq7_gas'));
+
+            async function showHistoryModal(sensorType) {
+                const config = { temperature: { title: "Temperature History (°C)", color: "#22D3EE" }, humidity: { title: "Humidity History (%)", color: "#34D399" }, sound: { title: "Sound Level History", color: "#A855F7" }, flame: { title: "Flame Sensor History", color: "#EF4444" }, mq2_gas: { title: "MQ-2 Gas History", color: "#F97316" }, mq7_gas: { title: "MQ-7 Gas History", color: "#6D28D9" } };
+                openModal(historyModal);
+                historyModalTitle.textContent = `Loading ${config[sensorType].title}...`;
+                const q = query(collection(db, "sensor_history"), orderBy("timestamp", "desc"), limit(50));
+                const querySnapshot = await getDocs(q);
+                const labels = [], dataPoints = [];
+                querySnapshot.docs.reverse().forEach(doc => { const data = doc.data(); labels.push(data.timestamp.toDate()); dataPoints.push(data[sensorType]); });
+                historyModalTitle.textContent = config[sensorType].title;
+                historyModalChart.data.labels = labels;
+                historyModalChart.data.datasets[0].data = dataPoints;
+                historyModalChart.data.datasets[0].label = config[sensorType].title;
+                historyModalChart.data.datasets[0].borderColor = config[sensorType].color;
+                historyModalChart.data.datasets[0].backgroundColor = `${config[sensorType].color}33`;
+                historyModalChart.update();
+            }
+
+            clearAlertsButton.addEventListener('click', async () => {
+                clearAlertsButton.disabled = true;
+                clearAlertsButton.textContent = "Clearing...";
+                try {
+                    const q = query(collection(db, "alert_history"));
+                    const querySnapshot = await getDocs(q);
+                    const deletePromises = [];
+                    querySnapshot.forEach(doc => deletePromises.push(deleteDoc(doc.ref)));
+                    await Promise.all(deletePromises);
+                    console.log("Alert history cleared successfully.");
+                } catch (error) {
+                    console.error("Error clearing alert history: ", error);
+                } finally {
+                    clearAlertsButton.disabled = false;
+                    clearAlertsButton.textContent = "Clear";
+                }
+            });
+
+            startSensorListener();
+            startAlertHistoryListener();
+
+            setInterval(() => { currentTimeEl.textContent = new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata' }); }, 1000);
+            
+            // --- AI ANALYST LOGIC (FIXED) ---
+            generateReportButton.addEventListener('click', generateAIReport);
+
+            async function generateAIReport() {
+                if (!currentSensorData) { aiReportContent.textContent = "Sensor data is not yet available..."; return; }
+                generateReportButton.disabled = true;
+                generateReportButton.textContent = "ANALYZING...";
+                aiReportContent.innerHTML = '<div class="flex justify-center items-center h-full"><div class="animate-spin rounded-full h-8 w-8 border-b-2 border-cyan-400"></div></div>';
+                
+                const systemPrompt = "You are an expert environmental safety analyst. Your goal is to interpret raw sensor data and provide a clear, actionable summary for a non-expert user. Be concise, start with a one-sentence summary, and then explain any potential risks. Do not echo the raw data back to me.";
+                
+                const userQuery = `Analyze the following sensor data from a room in Pune, India, and provide a safety report. - Temperature: ${currentSensorData.temperature.toFixed(1)}°C - Humidity: ${currentSensorData.humidity.toFixed(1)}% - MQ-2 (Smoke/LPG) Sensor Value: ${currentSensorData.mq2_gas} (Typical baseline is ~180, dangerous levels are >700) - MQ-7 (Carbon Monoxide) Sensor Value: ${currentSensorData.mq7_gas} (Typical baseline is ~210, dangerous levels are >650) - Sound Level Value: ${currentSensorData.sound} (Typical baseline is <100, high values >600 suggest loud noise) - Flame Sensor Value: ${currentSensorData.flame} (This value drops low if a flame is detected. A safe value is >800, a value <300 indicates a flame). Based on this data, what is the current environmental status?`;
+
+                try {
+                    const apiKey = "AIzaSyBGvldqcuUpR_26gbl2vggkop1LoOz4xXQ"; // Remember to use your own key
+                    if (apiKey === "PASTE_YOUR_API_KEY_HERE" || apiKey === "") { throw new Error("API Key is missing."); }
+                    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+                    const payload = { contents: [{ parts: [{ text: userQuery }] }], systemInstruction: { parts: [{ text: systemPrompt }] }, };
+                    const response = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                    if (!response.ok) { const errorBody = await response.json(); console.error("API Error Body:", errorBody); throw new Error(`API call failed with status: ${response.status}.`); }
+                    const result = await response.json();
+                    const text = result.candidates[0].content.parts[0].text;
+                    aiReportContent.textContent = text;
+                } catch (error) {
+                    console.error("AI Report Generation Error:", error);
+                    aiReportContent.textContent = `Error: ${error.message}`;
+                } finally {
+                    generateReportButton.disabled = false;
+                    generateReportButton.textContent = "Generate Report";
+                }
+            }
+            
+            // --- Particle Background Initialization ---
+            tsParticles.load("tsparticles", {
+                fpsLimit: 120,
+                background: { color: "#10051c", },
+                interactivity: { events: { onHover: { enable: true, mode: "repulse", }, resize: true, }, modes: { repulse: { distance: 100, duration: 0.4, }, }, },
+                particles: {
+                    color: { value: "#c084fc", },
+                    links: { color: "#c084fc", distance: 150, enable: true, opacity: 0.3, width: 1, },
+                    collisions: { enable: true, },
+                    move: { direction: "none", enable: true, outModes: { default: "bounce", }, random: false, speed: 1, straight: false, },
+                    number: { density: { enable: true, area: 800, }, value: 80, },
+                    opacity: { value: 0.6, },
+                    shape: { type: "circle", },
+                    size: { value: { min: 1, max: 3 }, },
+                },
+                detectRetina: true,
+            });
+
+            // --- Start Animations ---
+            document.addEventListener('DOMContentLoaded', () => {
+                document.querySelectorAll('.animated').forEach(el => el.classList.add('fade-in'));
+            });
+        }
+        
+        initializeAppAndRun();
+    </script>
+</body>
+</html>
