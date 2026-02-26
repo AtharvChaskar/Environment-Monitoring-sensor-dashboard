@@ -362,7 +362,7 @@
                 const userQuery = `Analyze the following sensor data from a room in Pune, India, and provide a safety report. - Temperature: ${currentSensorData.temperature.toFixed(1)}°C - Humidity: ${currentSensorData.humidity.toFixed(1)}% - MQ-2 (Smoke/LPG) Sensor Value: ${currentSensorData.mq2_gas} (Typical baseline is ~180, dangerous levels are >700) - MQ-7 (Carbon Monoxide) Sensor Value: ${currentSensorData.mq7_gas} (Typical baseline is ~210, dangerous levels are >650) - Sound Level Value: ${currentSensorData.sound} (Typical baseline is <100, high values >600 suggest loud noise) - Flame Sensor Value: ${currentSensorData.flame} (This value drops low if a flame is detected. A safe value is >800, a value <300 indicates a flame). Based on this data, what is the current environmental status?`;
 
                 try {
-                    const apiKey = "AIzaSyBGvldqcuUpR_26gbl2vggkop1LoOz4xXQ"; // Remember to use your own key
+                    const apiKey = "x"; 
                     if (apiKey === "PASTE_YOUR_API_KEY_HERE" || apiKey === "") { throw new Error("API Key is missing."); }
                     const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
                     const payload = { contents: [{ parts: [{ text: userQuery }] }], systemInstruction: { parts: [{ text: systemPrompt }] }, };
